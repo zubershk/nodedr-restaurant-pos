@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import type {
   CreateReservationDto,
@@ -316,5 +317,92 @@ export class ReservationsService {
       });
     }
     return updated;
+  }
+
+  /**
+   * Send reminder notifications for upcoming reservations that haven't been
+   * reminded yet. Called by the cron job and can also be triggered manually.
+   */
+  async sendReminderReminders(branchId?: string) {
+    const now = new Date();
+    // Remind 24 hours before the reservation
+    const reminderWindowStart = new Date(now.getTime() + 20 * 60 * 60 * 1000); // 20 hours from now
+    const reminderWindowEnd = new Date(now.getTime() + 28 * 60 * 60 * 1000); // 28 hours from now
+
+    const reservations = await this.prisma.reservation.findMany({
+      where: {
+        branchId,
+        status: { in: ['RESERVED', 'CONFIRMED'] as const },
+        reservedAt: {
+          gte: reminderWindowStart,
+          lt: reminderWindowEnd,
+        },
+        // Only remind if we haven't already sent a reminder
+        reminderSentAt: null,
+      },
+      include: {
+        table: { select: { id: true, number: true, name: true } },
+      },
+      orderBy: { reservedAt: 'asc' },
+    });
+
+    const results = await Promise.all(
+      reservations.map(async (reservation) => {
+        try {
+          await this.prisma.$transaction(async (tx) => {
+            // Mark as reminded first to avoid duplicate reminders
+            await tx.reservation.update({
+              where: { id: reservation.id },
+              data: { reminderSentAt: new Date() },
+            });
+
+            // Send notification
+            await this.notifications.notifyByPermission(
+              branchId || reservation.branchId,
+              'reservations.manage',
+              {
+                type: 'reservation.reminder',
+                title: 'Upcoming reservation reminder',
+                body: `Reservation for ${reservation.customerName} — party of ${reservation.guestCount} at ${new Date(reservation.reservedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+                entity: 'Reservation',
+                entityId: reservation.id,
+              },
+            );
+
+            this.realtime.emitToBranch(
+              reservation.branchId,
+              'reservation.reminder.sent',
+              {
+                reservationId: reservation.id,
+              },
+            );
+          });
+          return { reservationId: reservation.id, ok: true };
+        } catch (err) {
+          this.logger.warn(
+            `Failed to send reminder for reservation ${reservation.id}: ${err instanceof Error ? err.message : String(err)}`,
+          );
+          return { reservationId: reservation.id, ok: false };
+        }
+      }),
+    );
+
+    return results;
+  }
+
+  /**
+   * Cron job that runs every 15 minutes to check for upcoming reservations
+   * that need reminder notifications.
+   */
+  @Cron('0 */15 * * * *')
+  async sendReminderRemindersCron() {
+    try {
+      await this.sendReminderReminders();
+      this.logger.log('Reservation reminder cron tick completed');
+    } catch (err) {
+      this.logger.error(
+        `Reservation reminder cron failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
 }
