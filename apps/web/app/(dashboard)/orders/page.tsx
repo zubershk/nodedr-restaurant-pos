@@ -2,8 +2,8 @@
 
 import { useStaffFormat } from "@/hooks/use-staff-format";
 import { type Translate, useI18n } from "@/lib/i18n/context";
-import { Clock, Trash2, X } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { Clock, Plus, Trash2, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ScanOrderInput } from "@/components/orders/scan-order-input";
 import { DeleteOrdersDialog } from "@/components/orders/delete-orders-dialog";
@@ -258,6 +258,9 @@ function OrderRow({
   const rejected = order.acceptance === "REJECTED";
   const { branchId } = useBranch();
   const release = useReleaseOrder(branchId);
+  const router = useRouter();
+  const { data: me } = useCurrentUser();
+  const canEdit = hasPermission(me?.user, "orders.edit");
   return (
     <div
       className={cn(
@@ -318,6 +321,15 @@ function OrderRow({
       </div>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
+        {order.status === "OPEN" && canEdit && (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => router.push(`/pos?addToOrder=${order.id}`)}
+          >
+            <Plus className="h-3.5 w-3.5" /> {t("Add items")}
+          </Button>
+        )}
         {order.status === "OPEN" && order.heldForPayment && (
           <Button
             size="xs"

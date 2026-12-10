@@ -2,8 +2,9 @@
 
 import { useStaffFormat } from "@/hooks/use-staff-format";
 import { useI18n } from "@/lib/i18n/context";
-import { Check, MessageCircle, Pencil, Phone, X } from "lucide-react";
+import { Check, MessageCircle, Pencil, Phone, ShoppingBag, X } from "lucide-react";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export function OrderDetailDialog({
   const canCancelRole = useCanCancelOrders();
   const { data: me } = useCurrentUser();
   const canEditRole = hasPermission(me?.user, "orders.edit");
+  const router = useRouter();
   const canAnswer = hasPermission(me?.user, "orders.accept");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [declineOpen, setDeclineOpen] = useState(false);
@@ -225,10 +227,19 @@ export function OrderDetailDialog({
               </Button>
             )}
             {canCancel && (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {canEditRole && (
                   <Button variant="outline" className="flex-1" onClick={() => setEditOpen(true)}>
                     <Pencil className="mr-1.5 h-4 w-4" /> {t("Edit bill")}
+                  </Button>
+                )}
+                {canEditRole && (
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => router.push(`/pos?addToOrder=${order.id}`)}
+                  >
+                    <ShoppingBag className="mr-1.5 h-4 w-4" /> {t("Add items in POS")}
                   </Button>
                 )}
                 {canEditRole && order.type !== "DELIVERY" && order.channel !== "ONLINE" && order.items.length > 0 && (
