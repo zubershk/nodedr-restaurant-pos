@@ -2,6 +2,25 @@ import { z } from "zod";
 
 export const spiceLevelSchema = z.enum(["NONE", "MILD", "MEDIUM", "HOT", "EXTRA_HOT"]);
 
+/**
+ * Strip .default() from all fields of a Zod object schema, so that
+ * .partial() truly leaves omitted fields as undefined instead of
+ * backfilling defaults. Use this for update DTOs so that a PATCH only
+ * touches the fields the client actually sent.
+ */
+export function stripDefaults<T extends z.ZodTypeAny>(schema: T): T {
+  if (schema instanceof z.ZodObject) {
+    const shape = schema.shape;
+    const newShape: Record<string, z.ZodTypeAny> = {};
+    for (const [key, value] of Object.entries(shape)) {
+      const unwrapped = value._def.innerType ? value._def.innerType() : value;
+      newShape[key] = unwrapped;
+    }
+    return schema.extend(newShape) as unknown as T;
+  }
+  return schema;
+}
+
 export const menuCategorySchema = z.object({
   name: z.string().min(1),
   sortOrder: z.number().int().default(0),
@@ -9,6 +28,12 @@ export const menuCategorySchema = z.object({
   showOnWebsite: z.boolean().default(true),
 });
 export type MenuCategoryDto = z.infer<typeof menuCategorySchema>;
+
+export const stationSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  printerName: z.string().trim().min(1).max(80).optional(),
+});
+export type StationDto = z.infer<typeof stationSchema>;
 
 export const modifierSchema = z.object({
   // Present when editing an existing option, so it is updated in place (past orders keep pointing at it).

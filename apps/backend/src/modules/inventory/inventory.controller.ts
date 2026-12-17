@@ -20,6 +20,7 @@ import {
   menuItemTrackingSchema,
   type MenuItemTrackingDto,
   stockAdjustmentSchema,
+  stripDefaults,
   supplierInvoiceSchema,
   supplierPaymentSchema,
   supplierQuotationSchema,
@@ -273,6 +274,7 @@ export class InventoryController {
 
   @Auth('inventory.manage')
   @Patch('suppliers/:id')
+  @UsePipes(new ZodValidationPipe(stripDefaults(supplierSchema).partial()))
   async updateSupplier(
     @CurrentUser() user: SessionUser,
     @Query('branchId') branchId: string,
