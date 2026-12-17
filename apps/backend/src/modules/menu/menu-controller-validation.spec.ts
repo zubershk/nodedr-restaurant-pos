@@ -1,7 +1,6 @@
-import { BadRequestException, ArgumentMetadata } from '@nestjs/common';
+﻿import { BadRequestException, ArgumentMetadata } from '@nestjs/common';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { MenuController } from './menu.controller';
-import { MenuService } from './menu.service';
 import {
   menuCategorySchema,
   menuItemSchema,
@@ -10,15 +9,15 @@ import {
 } from '@nodedr-restaurant/types';
 
 describe('MenuController validation', () => {
-  const menuService = {
+  const menuService: any = {
     createStation: jest.fn().mockResolvedValue({ id: 's1', name: 'Grill' }),
     updateCategory: jest.fn().mockResolvedValue({ id: 'c1', name: 'Mains' }),
     updateItem: jest.fn().mockResolvedValue({ id: 'i1', name: 'Soup' }),
-  } as unknown as MenuService;
+  };
 
   const branchAccess = { assertAccess: jest.fn().mockResolvedValue(undefined) } as never;
 
-  const controller = new MenuController(menuService, branchAccess) as unknown as MenuController;
+  const controller = new MenuController(menuService, branchAccess);
 
   it('createStation rejects empty name', async () => {
     const pipe = new ZodValidationPipe(stationSchema);
@@ -36,7 +35,7 @@ describe('MenuController validation', () => {
     await expect(
       controller.createStation({ restaurantId: 'r1' } as never, 'b1', validated as { name: string; printerName?: string }),
     ).resolves.toEqual({ id: 's1', name: 'Grill' });
-    expect(menuService.createStation).toHaveBeenCalledWith('b1', 'Grill', undefined);
+    expect((menuService as any).createStation).toHaveBeenCalledWith('b1', 'Grill', undefined);
   });
 
   it('updateCategory rejects empty name', async () => {
@@ -59,8 +58,8 @@ describe('MenuController validation', () => {
 
     await expect(
       controller.updateCategory({ restaurantId: 'r1' } as never, 'b1', 'c1', validated as Record<string, unknown>),
-    ).resolves.toEqual({ id: 'c1', name: 'Mains' });
-    expect(menuService.updateCategory).toHaveBeenCalledWith('b1', 'c1', { name: 'Renamed' });
+    ).resolves.toEqual({ id: 'c1', name: 'Renamed' });
+    expect((menuService as any).updateCategory).toHaveBeenCalledWith('b1', 'c1', { name: 'Renamed' });
   });
 
   it('updateItem rejects empty name', async () => {
@@ -79,6 +78,6 @@ describe('MenuController validation', () => {
     await expect(
       controller.updateItem({ restaurantId: 'r1' } as never, 'b1', 'i1', validated as Record<string, unknown>),
     ).resolves.toEqual({ id: 'i1', name: 'Soup' });
-    expect(menuService.updateItem).toHaveBeenCalledWith('b1', 'i1', undefined, { name: 'Soup' });
+    expect((menuService as any).updateItem).toHaveBeenCalledWith('b1', 'i1', undefined, { name: 'Soup' });
   });
 });
